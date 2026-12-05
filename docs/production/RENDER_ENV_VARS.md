@@ -71,8 +71,9 @@ template draft, so the feature always works.
 
 | Variable | Value | Notes |
 |---|---|---|
-| `AI_USER_MONTHLY_CAP_USD` | `0.25` | Optional. Per-user monthly AI spend cap across all AI features (default 0.25). Apply migration 0014 first. |
-| `AI_TOTAL_MONTHLY_CAP_USD` | `40` | Optional. Monthly AI spend cap across all users and AI features (default 40; `0` turns AI off for everyone). Apply migration 0017 first. |
+| `AI_FREE_USER_MONTHLY_CAP_USD` | `0.03` | Optional. Monthly AI spend cap for Free and trial users across all AI features (default 0.03). Apply migration 0014 first. |
+| `AI_PRO_USER_MONTHLY_CAP_USD` | `1.00` | Optional. Monthly AI spend cap for users in a paid Pro period (default 1.00). |
+| `AI_TOTAL_MONTHLY_CAP_USD` | `10` | Optional. Monthly AI spend cap across all users and AI features (default 10, matching the Anthropic spend limit; `0` turns AI off for everyone). Apply migration 0017 first. |
 | `SUGGESTED_MESSAGE_AI` | `off` | Optional kill switch for the AI draft (template only). |
 | `SUGGESTED_MESSAGE_PROVIDER` | `anthropic` \| `gemini` | Optional override of the inherited provider. |
 | `SUGGESTED_MESSAGE_ANTHROPIC_MODEL` | `claude-haiku-4-5` | Optional model override. |

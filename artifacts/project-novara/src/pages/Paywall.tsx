@@ -42,6 +42,7 @@ import {
 } from "@/lib/nativeBridge";
 import {
   annualSavingLabel,
+  annualPerMonthLine,
   cancelledNotice,
   onGooglePlay,
   storeAccount,
@@ -306,6 +307,11 @@ export default function Paywall() {
                       <div className="text-lg font-bold text-foreground">
                         {product.priceString} {PRO_PERIOD_LABEL[period]}
                       </div>
+                      {period === "annual" && annualPerMonthLine(product.priceString, product.price) ? (
+                        <div className="text-sm text-muted-foreground">
+                          {annualPerMonthLine(product.priceString, product.price)}
+                        </div>
+                      ) : null}
                       {product.trialDays && product.trialDays > 0 ? (
                         <div className="text-sm text-muted-foreground">
                           {product.trialDays}-day free trial, then {PRO_BILLED_LABEL[period]}

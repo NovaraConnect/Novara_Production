@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import request from "supertest";
 import { app, authHeaders } from "./testApp";
 import { pool } from "../src/db";
-import { RESERVE_MICROS, monthKey, monthlyCapMicros, totalMonthlyCapMicros, withAiBudget } from "../src/lib/aiBudget";
+import { RESERVE_MICROS, aiPlanFor, monthKey, monthlyCapMicros, totalMonthlyCapMicros, withAiBudget } from "../src/lib/aiBudget";
 import { reportAnthropicUsage } from "../src/lib/aiUsage";
 import { analyzeContactForUser } from "../src/lib/enrich";
 
@@ -41,17 +41,86 @@ afterEach(() => {
 });
 
 describe("monthlyCapMicros", () => {
-  it("defaults to $0.25", () => {
-    expect(monthlyCapMicros()).toBe(250_000);
+  it("defaults to $0.03 for Free and $1.00 for Pro", () => {
+    expect(monthlyCapMicros()).toBe(30_000);
+    expect(monthlyCapMicros("free")).toBe(30_000);
+    expect(monthlyCapMicros("pro")).toBe(1_000_000);
   });
 
-  it("reads AI_USER_MONTHLY_CAP_USD and ignores junk", () => {
-    vi.stubEnv("AI_USER_MONTHLY_CAP_USD", "0.10");
-    expect(monthlyCapMicros()).toBe(100_000);
-    vi.stubEnv("AI_USER_MONTHLY_CAP_USD", "lots");
-    expect(monthlyCapMicros()).toBe(250_000);
-    vi.stubEnv("AI_USER_MONTHLY_CAP_USD", "-1");
-    expect(monthlyCapMicros()).toBe(250_000);
+  it("reads AI_FREE_USER_MONTHLY_CAP_USD and ignores junk", () => {
+    vi.stubEnv("AI_FREE_USER_MONTHLY_CAP_USD", "0.10");
+    expect(monthlyCapMicros("free")).toBe(100_000);
+    vi.stubEnv("AI_FREE_USER_MONTHLY_CAP_USD", "lots");
+    expect(monthlyCapMicros("free")).toBe(30_000);
+    vi.stubEnv("AI_FREE_USER_MONTHLY_CAP_USD", "-1");
+    expect(monthlyCapMicros("free")).toBe(30_000);
+  });
+
+  it("reads AI_PRO_USER_MONTHLY_CAP_USD and ignores junk", () => {
+    vi.stubEnv("AI_PRO_USER_MONTHLY_CAP_USD", "2");
+    expect(monthlyCapMicros("pro")).toBe(2_000_000);
+    vi.stubEnv("AI_PRO_USER_MONTHLY_CAP_USD", "lots");
+    expect(monthlyCapMicros("pro")).toBe(1_000_000);
+  });
+});
+
+async function grantPro(userId: string, periodType: string | null = null, expiresInMs = 86_400_000): Promise<void> {
+  await pool.query(
+    `INSERT INTO entitlements (user_id, source, product_id, status, expires_at, period_type)
+     VALUES ($1, 'apple_iap', 'novara.pro.monthly', 'active', $2, $3)`,
+    [userId, new Date(Date.now() + expiresInMs), periodType],
+  );
+}
+
+describe("aiPlanFor", () => {
+  it("is free with no subscription", async () => {
+    expect(await aiPlanFor(USER)).toBe("free");
+  });
+
+  it("is pro during a paid period", async () => {
+    await grantPro(USER);
+    expect(await aiPlanFor(USER)).toBe("pro");
+  });
+
+  it("is free during a trial, which brings in no revenue yet", async () => {
+    await grantPro(USER, "TRIAL");
+    expect(await aiPlanFor(USER)).toBe("free");
+  });
+
+  it("is free once Pro has expired", async () => {
+    await grantPro(USER, null, -1000);
+    expect(await aiPlanFor(USER)).toBe("free");
+  });
+
+  it("is free when the plan can't be read", async () => {
+    vi.spyOn(pool, "query").mockRejectedValueOnce(new Error("db down") as never);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await aiPlanFor(USER)).toBe("free");
+  });
+});
+
+describe("withAiBudget by plan", () => {
+  it("lets a Pro user past the Free cap", async () => {
+    await grantPro(USER);
+    await setSpent(monthlyCapMicros("free"));
+    const result = await withAiBudget(USER, async () => "draft");
+    expect(result).toEqual({ allowed: true, value: "draft" });
+  });
+
+  it("refuses a Pro user at the Pro cap", async () => {
+    await grantPro(USER);
+    await setSpent(monthlyCapMicros("pro"));
+    const fn = vi.fn(async () => "draft");
+    expect(await withAiBudget(USER, fn)).toEqual({ allowed: false });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("holds a trial user to the Free cap", async () => {
+    await grantPro(USER, "TRIAL");
+    await setSpent(monthlyCapMicros("free"));
+    const fn = vi.fn(async () => "draft");
+    expect(await withAiBudget(USER, fn)).toEqual({ allowed: false });
+    expect(fn).not.toHaveBeenCalled();
   });
 });
 
@@ -126,7 +195,11 @@ describe("withAiBudget", () => {
   });
 
   it("refuses AI when the usage table can't be read", async () => {
-    vi.spyOn(pool, "query").mockRejectedValueOnce(new Error("db down") as never);
+    const query = pool.query.bind(pool);
+    vi.spyOn(pool, "query").mockImplementation(((sql: string, params: unknown[]) =>
+      sql.includes("INSERT INTO ai_usage_monthly")
+        ? Promise.reject(new Error("db down"))
+        : query(sql, params)) as never);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fn = vi.fn(async () => "draft");
     expect(await withAiBudget(USER, fn)).toEqual({ allowed: false });
@@ -140,14 +213,14 @@ describe("withAiBudget", () => {
 });
 
 describe("total cap across all users", () => {
-  it("defaults to $40, reads AI_TOTAL_MONTHLY_CAP_USD and ignores junk", () => {
-    expect(totalMonthlyCapMicros()).toBe(40_000_000);
-    vi.stubEnv("AI_TOTAL_MONTHLY_CAP_USD", "10");
+  it("defaults to $10, reads AI_TOTAL_MONTHLY_CAP_USD and ignores junk", () => {
     expect(totalMonthlyCapMicros()).toBe(10_000_000);
+    vi.stubEnv("AI_TOTAL_MONTHLY_CAP_USD", "40");
+    expect(totalMonthlyCapMicros()).toBe(40_000_000);
     vi.stubEnv("AI_TOTAL_MONTHLY_CAP_USD", "lots");
-    expect(totalMonthlyCapMicros()).toBe(40_000_000);
+    expect(totalMonthlyCapMicros()).toBe(10_000_000);
     vi.stubEnv("AI_TOTAL_MONTHLY_CAP_USD", "-1");
-    expect(totalMonthlyCapMicros()).toBe(40_000_000);
+    expect(totalMonthlyCapMicros()).toBe(10_000_000);
   });
 
   it("adds what each user's calls really cost", async () => {
@@ -289,7 +362,8 @@ describe("features past the cap", () => {
   it("suggested messages fall back to the template", async () => {
     vi.stubEnv("SUGGESTED_MESSAGE_PROVIDER", "anthropic");
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key-not-used");
-    await setSpent(monthlyCapMicros());
+    // Suggested messages are Pro-only, so this user is held to the Pro cap.
+    await setSpent(monthlyCapMicros("pro"));
     await pool.query(
       `INSERT INTO entitlements (user_id, source, status, expires_at) VALUES ($1, 'apple_iap', 'active', now() + interval '7 days')`,
       [USER],

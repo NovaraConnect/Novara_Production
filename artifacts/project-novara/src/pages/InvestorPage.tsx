@@ -577,20 +577,20 @@ export default function InvestorPage({ embedded = false }: { embedded?: boolean 
                   <div className="rounded-2xl border border-[#E4E2DA] p-5">
                     <p className="text-sm text-[#5B6272]">Monthly</p>
                     <p className="mt-1 text-3xl font-bold">
-                      $4.99<span className="text-base font-medium text-[#5B6272]"> / month</span>
+                      $6.99<span className="text-base font-medium text-[#5B6272]"> / month</span>
                     </p>
                   </div>
                   <div className="rounded-2xl border-2 p-5" style={{ borderColor: BRAND }}>
                     <p className="flex items-center justify-between text-sm text-[#5B6272]">
                       Annual
                       <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: BRAND }}>
-                        Save 16%
+                        Save 28%
                       </span>
                     </p>
                     <p className="mt-1 text-3xl font-bold">
-                      $49.99<span className="text-base font-medium text-[#5B6272]"> / year</span>
+                      $59.99<span className="text-base font-medium text-[#5B6272]"> / year</span>
                     </p>
-                    <p className="mt-1 text-xs text-[#5B6272]">$4.17 a month</p>
+                    <p className="mt-1 text-xs text-[#5B6272]">$5/mo, billed yearly</p>
                   </div>
                 </div>
                 <ul className="mt-8 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">

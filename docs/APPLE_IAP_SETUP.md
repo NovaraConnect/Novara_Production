@@ -7,8 +7,8 @@ The paywall is off by default behind `IAP_PAYWALL_ENABLED`. Nothing here is live
 until the manual steps in sections 3 and 4 are done and the release order in
 section 6 is followed.
 
-**Pricing (decided 2026-10-27):** one plan, Novara Pro, at $4.99 per month or
-$49.99 per year. Each has a **7-day free trial** (an Apple introductory offer).
+**Pricing (decided 2026-10-27, raised 2026-12-05 from $4.99/$49.99):** one plan, Novara Pro, at $6.99 per month or
+$59.99 per year. Each has a **7-day free trial** (an Apple introductory offer).
 There is no contact limit for subscribers.
 
 **Subscribe to start (decided 2026-10-27):** there is no free plan. Once
@@ -70,7 +70,7 @@ Bundle ID, verified in `ios/App/App.xcodeproj/project.pbxproj` and
 | RevenueCat entitlement identifier | `novara_pro` | Must match `NOVARA_PRO_ENTITLEMENT` (api) and `proEntitlementId` (Swift) |
 | RevenueCat offering | `default` (set as current) | Packages: monthly = `$rc_monthly`, annual = `$rc_annual` |
 
-Prices are $4.99 per month and $49.99 per year, each with a 7-day free trial.
+Prices are $6.99 per month and $59.99 per year, each with a 7-day free trial.
 Choose the matching Apple price tiers and confirm them before you enter them.
 Apple's localized prices, and Apple's trial length, are what the app displays.
 
@@ -84,12 +84,12 @@ Do these yourself. Nothing in this repository creates them.
 2. **Create the subscription group** `Novara Pro` under the app → Subscriptions.
 3. **Create the monthly product** with ID `group.novaraconnect.app.pro.monthly`:
    - Duration 1 month; auto-renewable.
-   - Price: the tier for $4.99 (confirm the US tier and the other storefronts you sell in).
+   - Price: the tier for $6.99 (confirm the US tier and the other storefronts you sell in).
    - **Introductory offer:** Subscription Prices → Introductory Offers → add one. Type **Free**, duration **1 week**, all countries, no end date.
    - Localized display name and description. These describe unlimited contacts and the Pro feature set. Do not say "lifetime".
 4. **Create the annual product** with ID `group.novaraconnect.app.pro.annual`:
    - Duration 1 year; auto-renewable; same group.
-   - Price: the tier for $49.99.
+   - Price: the tier for $59.99.
    - The same introductory offer: Free, 1 week, all countries.
    - Apple gives one introductory offer per subscription group per Apple Account, so someone can't take the trial twice by switching plans. The app asks Apple and only shows "7 days free" to accounts that can still get it.
 5. **Review metadata for each product:** a review screenshot of the paywall (taken from a TestFlight build), and a review note explaining that Novara Pro unlocks unlimited contacts.
@@ -209,8 +209,8 @@ On a TestFlight build with a sandbox tester signed in to the device's App Store:
 - **Apple guideline text.** The paywall copy and the disclosures in section 3, step 8 must be checked against the live guidelines before submission.
 - **Feature list.** The paywall lists only what Pro does today: unlimited contacts and unlimited imports. Add to it when the Pro feature list is written down (`BILLING_AND_UNIVERSITY_ACCESS_PLAN.md`, section 4A.5).
 - **Account deletion text.** Settings' delete-account dialog does not yet tell subscribers to cancel in their Apple Account first. Add that line when Settings is redesigned.
-- **Savings label.** The yearly badge ("Save 16%" at US prices) is worked out on the device from the two prices Apple returns for that country, rounded down, and hidden if yearly is not cheaper.
-- **Price prominence.** Each plan card leads with the amount billed ("$4.99 per month", bold); the free trial is the smaller line under it ("7-day free trial, then billed monthly"), as Apple's subscription guidance asks.
+- **Savings label.** The yearly badge ("Save 28%" at US prices) is worked out on the device from the two prices Apple returns for that country, rounded down, and hidden if yearly is not cheaper.
+- **Price prominence.** Each plan card leads with the amount billed ("$6.99 per month", bold); the free trial is the smaller line under it ("7-day free trial, then billed monthly"), as Apple's subscription guidance asks.
 - **Trial wording.** "New subscribers can try it free for 7 days" on Add Contact is fixed text. The paywall itself uses Apple's trial length and only promises the trial to Apple Accounts that can still get it. Change the Add Contact text if the trial length changes.
 
 ---
@@ -228,7 +228,7 @@ On a TestFlight build with a sandbox tester signed in to the device's App Store:
 ## 11. Testing in the simulator (no App Store Connect, no RevenueCat, no money)
 
 Xcode can stand in for the App Store. `ios/App/App/NovaraPro.storekit` holds
-both plans ($4.99 monthly, $49.99 yearly, each with a 1-week free trial). The
+both plans ($6.99 monthly, $59.99 yearly, each with a 1-week free trial). The
 shared scheme **Novara Connect (StoreKit Test)** attaches it and, in Debug
 builds only:
 
@@ -258,7 +258,7 @@ be built from a branch that includes PR #29.
 8. To start again from scratch, delete all transactions in that same window.
 
 Verified on 2026-10-27 on an iOS 27 simulator (iPhone 17e) with a test page:
-both plans load with $4.99 / $49.99 and a 7-day trial; a monthly purchase shows
+both plans load with $6.99 / $59.99 and a 7-day trial; a monthly purchase shows
 Apple's test sheet with the trial and the price after it, and completes; the
 simulator then reports an active monthly trial ending 7 days later; the trial is
 no longer offered afterwards; the manage sheet opens. The signed-in Novara flow

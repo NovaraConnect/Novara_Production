@@ -159,7 +159,7 @@ function FinePrint({ platform }: { platform: Platform }) {
     <p className="text-sm text-[#AAB7CA]">
       {platform === "android"
         ? "On iPhone today. Android is on its way."
-        : "7 days free for new subscribers, then $4.99/month. Cancel anytime."}
+        : "7 days free for new subscribers, then $6.99/month or $59.99/year. Cancel anytime."}
     </p>
   );
 }

@@ -56,6 +56,31 @@ export function annualSavingLabel(monthlyPrice: number | undefined, annualPrice:
   return percent >= 1 ? `Save ${percent}%` : null;
 }
 
+/**
+ * The yearly plan's price per month, in the store's own format, e.g.
+ * "$59.99" + 59.99 -> "$5.00", or "59,99 €" -> "5,00 €". Built from the
+ * price string the store returned, so currency symbol, position and decimal
+ * separator stay the store's. Null when the string can't be read safely, so
+ * nothing is shown rather than a wrong number.
+ */
+export function perMonthPriceString(priceString: string | undefined, annualPrice: number | undefined): string | null {
+  if (!priceString || !annualPrice || annualPrice <= 0) return null;
+  const match = priceString.match(/\d[\d.,\s\u00a0\u202f]*\d|\d/);
+  if (!match) return null;
+  const number = match[0];
+  const decimals = number.match(/[.,](\d{2})$/);
+  if (!decimals) return null;
+  const separator = number.charAt(number.length - 3);
+  const perMonth = (Math.round((annualPrice / 12) * 100) / 100).toFixed(2).replace(".", separator);
+  return priceString.replace(number, perMonth);
+}
+
+/** The small line under the yearly price, e.g. "$5.00/mo, billed yearly". */
+export function annualPerMonthLine(priceString: string | undefined, annualPrice: number | undefined): string | null {
+  const perMonth = perMonthPriceString(priceString, annualPrice);
+  return perMonth ? `${perMonth}/mo, billed yearly` : null;
+}
+
 /** How to cancel, in the words Apple's own Settings app uses. */
 export const HOW_TO_CANCEL =
   "To cancel, open Settings on your iPhone, tap your name, then Subscriptions. Or tap Manage Subscription on this screen.";

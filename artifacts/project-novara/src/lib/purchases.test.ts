@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
+  annualPerMonthLine,
+  perMonthPriceString,
   addContactBlock,
   annualSavingLabel,
   cancelBeforeDeleting,
@@ -281,5 +283,25 @@ describe("waitForPro", () => {
       return PRO;
     }, { attempts: 3, sleep: noSleep });
     expect(ok).toBe(true);
+  });
+});
+
+describe("annual price per month", () => {
+  it("shows $59.99 a year as $5.00 a month", () => {
+    expect(perMonthPriceString("$59.99", 59.99)).toBe("$5.00");
+    expect(annualPerMonthLine("$59.99", 59.99)).toBe("$5.00/mo, billed yearly");
+  });
+  it("keeps the store's currency format", () => {
+    expect(perMonthPriceString("59,99\u00a0€", 59.99)).toBe("5,00\u00a0€");
+    expect(perMonthPriceString("£54.99", 54.99)).toBe("£4.58");
+    expect(perMonthPriceString("CA$1,199.99", 1199.99)).toBe("CA$100.00");
+  });
+  it("shows nothing when the price can't be read safely", () => {
+    expect(annualPerMonthLine(undefined, 59.99)).toBeNull();
+    expect(annualPerMonthLine("$59.99", undefined)).toBeNull();
+    expect(annualPerMonthLine("¥9800", 9800)).toBeNull();
+  });
+  it("works out the yearly saving at the new prices", () => {
+    expect(annualSavingLabel(6.99, 59.99)).toBe("Save 28%");
   });
 });
