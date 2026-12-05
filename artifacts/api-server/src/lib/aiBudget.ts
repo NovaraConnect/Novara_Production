@@ -1,5 +1,6 @@
 import { pool } from "../db";
 import { runMetered } from "./aiUsage";
+import { proStatusFor } from "./entitlements";
 
 // The hard monthly AI spend caps: one per user and one for all users together,
 // across every AI feature. Past either cap each feature uses its non-AI
@@ -16,11 +17,20 @@ import { runMetered } from "./aiUsage";
 // Deleting an account removes its per-user row but not its share of the total,
 // because that money was still spent.
 //
-// Config: AI_USER_MONTHLY_CAP_USD (optional, default 0.25) and
-// AI_TOTAL_MONTHLY_CAP_USD (optional, default 40; 0 turns AI off for everyone).
+// The per-user cap depends on the plan, so that no user costs more in AI than
+// they bring in. A paying Pro user (a paid period, not a trial) gets the Pro
+// cap; everyone else gets the Free cap. If the plan can't be read, the Free cap
+// applies: the safe way.
+//
+// Config: AI_FREE_USER_MONTHLY_CAP_USD (optional, default 0.03),
+// AI_PRO_USER_MONTHLY_CAP_USD (optional, default 1.00) and
+// AI_TOTAL_MONTHLY_CAP_USD (optional, default 10; 0 turns AI off for everyone).
 
-const DEFAULT_CAP_USD = 0.25;
-const DEFAULT_TOTAL_CAP_USD = 40;
+export type AiPlan = "free" | "pro";
+
+const DEFAULT_FREE_CAP_USD = 0.03;
+const DEFAULT_PRO_CAP_USD = 1;
+const DEFAULT_TOTAL_CAP_USD = 10;
 const MICROS_PER_USD = 1_000_000;
 
 /** Covers a full-size call at the highest listed price: 8,000 characters of OCR
@@ -35,8 +45,21 @@ function capMicros(envVar: string, defaultUsd: number): number {
   return Math.round(usd * MICROS_PER_USD);
 }
 
-export function monthlyCapMicros(): number {
-  return capMicros("AI_USER_MONTHLY_CAP_USD", DEFAULT_CAP_USD);
+export function monthlyCapMicros(plan: AiPlan = "free"): number {
+  return plan === "pro"
+    ? capMicros("AI_PRO_USER_MONTHLY_CAP_USD", DEFAULT_PRO_CAP_USD)
+    : capMicros("AI_FREE_USER_MONTHLY_CAP_USD", DEFAULT_FREE_CAP_USD);
+}
+
+/** "pro" only for a paid Pro period. A trial, no subscription, or an error reading it is "free". */
+export async function aiPlanFor(userId: string): Promise<AiPlan> {
+  try {
+    const status = await proStatusFor(userId);
+    return status.pro && status.state === "active" ? "pro" : "free";
+  } catch (err) {
+    console.error("[ai-budget] plan lookup failed; Free cap applies:", err instanceof Error ? err.message : String(err));
+    return "free";
+  }
 }
 
 export function totalMonthlyCapMicros(): number {
@@ -48,7 +71,7 @@ export function monthKey(now: Date = new Date()): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
-async function reserve(userId: string, month: string): Promise<boolean> {
+async function reserve(userId: string, month: string, capLimit: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `INSERT INTO ai_usage_monthly (user_id, month, spent_micros, calls)
      SELECT $1, $2::date, $3::bigint, 1 WHERE $3::bigint <= $4::bigint
@@ -58,7 +81,7 @@ async function reserve(userId: string, month: string): Promise<boolean> {
            updated_at = now()
        WHERE ai_usage_monthly.spent_micros + EXCLUDED.spent_micros <= $4::bigint
      RETURNING user_id`,
-    [userId, month, RESERVE_MICROS, monthlyCapMicros()],
+    [userId, month, RESERVE_MICROS, capLimit],
   );
   return (rowCount ?? 0) > 0;
 }
@@ -101,16 +124,17 @@ export type BudgetedResult<T> = { allowed: true; value: T } | { allowed: false }
  *  means the call did not run and the caller should use its non-AI fallback. */
 export async function withAiBudget<T>(userId: string, fn: () => Promise<T>): Promise<BudgetedResult<T>> {
   const month = monthKey();
+  const plan = await aiPlanFor(userId);
   let reserved: boolean;
   try {
-    reserved = await reserve(userId, month);
+    reserved = await reserve(userId, month, monthlyCapMicros(plan));
   } catch (err) {
     console.error("[ai-budget] reserve failed; AI refused:", err instanceof Error ? err.message : String(err));
     return { allowed: false };
   }
   if (!reserved) {
     // METADATA ONLY — never the user id.
-    console.log("[ai-budget]", JSON.stringify({ event: "monthly_cap_reached" }));
+    console.log("[ai-budget]", JSON.stringify({ event: "monthly_cap_reached", plan }));
     return { allowed: false };
   }
 
