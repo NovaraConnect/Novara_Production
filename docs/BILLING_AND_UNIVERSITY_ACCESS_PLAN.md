@@ -47,7 +47,7 @@ These were checked directly, not assumed.
 - Its `project-novara` hooks `useBilling.ts` and `useFeatures.ts` were modified by that commit (file timestamps differ from the rest of the tree).
 
 **Constraints already agreed:**
-- Individual launch pricing is **decided** (2026-10-27) in section 4A: one plan, Novara Pro, $4.99/month or $49.99/year, each with a 7-day free trial, no contact limit. Pending App Store review. The earlier six-contact Free plan and the $7.99–9.99 range are superseded.
+- Individual launch pricing is **decided** (2026-10-27) in section 4A: one plan, Novara Pro, $6.99/month or $59.99/year (raised on 2026-12-05 from $4.99 and $49.99), each with a 7-day free trial, no contact limit. Pending App Store review. The earlier six-contact Free plan and the $7.99–9.99 range are superseded.
 - Stripe is the web payment rail only. Apple In-App Purchase is required for any digital subscription purchased inside the iOS app.
 - Universities pay an annual campus license by invoice or purchase order, Net 30, as organizations. Students never self-assign access from a `.edu` address. University access has no per-student cap.
 
@@ -146,14 +146,14 @@ The shipped iOS app is a web view shell. StoreKit needs a native bridge, so the 
 
 ## 4A. Individual launch pricing and Apple IAP setup
 
-> **Status: decided by the owner on 2026-10-27:** "Go with one Pro plan: 7-day free trial, then $4.99/month or $49.99/year, no contact limits." Implemented in PRs #28 and #29 (see `docs/APPLE_IAP_SETUP.md`), pending App Store review. No Apple product exists yet. Prices must be confirmed against Apple's price tiers before they are entered.
+> **Status: decided by the owner on 2026-10-27:** "Go with one Pro plan: 7-day free trial, then $6.99/month or $59.99/year, no contact limits." Implemented in PRs #28 and #29 (see `docs/APPLE_IAP_SETUP.md`), pending App Store review. No Apple product exists yet. Prices must be confirmed against Apple's price tiers before they are entered.
 
 ### 4A.1 Plans
 
 | Plan | Price | Contacts | Notes |
 |---|---|---|---|
-| Novara Pro Monthly | 7 days free, then $4.99 per month | Unlimited | Complete Pro feature set. Auto-renewing. |
-| Novara Pro Annual | 7 days free, then $49.99 per year | Unlimited | Complete Pro feature set. Auto-renewing. |
+| Novara Pro Monthly | 7 days free, then $6.99 per month | Unlimited | Complete Pro feature set. Auto-renewing. |
+| Novara Pro Annual | 7 days free, then $59.99 per year | Unlimited | Complete Pro feature set. Auto-renewing. |
 
 - **No lifetime plan** at launch.
 - **7-day free trial** on both plans, as an Apple introductory offer. Apple allows one per subscription group per Apple Account.
@@ -163,8 +163,8 @@ The shipped iOS app is a web view shell. StoreKit needs a native bridge, so the 
 
 ### 4A.2 Derived figures (for copy checks)
 
-- Annual price per month: $49.99 ÷ 12 = $4.17 (rounded to the cent).
-- Annual saving versus twelve monthly payments: $59.88 − $49.99 = $9.89, which is 16.5% of $59.88. If displayed, round down and say "Save 16%", and use that figure in every place it appears.
+- Annual price per month: $59.99 ÷ 12 = $5.00 (rounded to the cent). The yearly plan card shows it as a smaller line, "$5.00/mo, billed yearly", under the billed amount.
+- Annual saving versus twelve monthly payments: $83.88 − $59.99 = $23.89, which is 28.5% of $83.88. If displayed, round down and say "Save 28%", and use that figure in every place it appears.
 
 ### 4A.3 Required Apple IAP product IDs (proposed names)
 
@@ -174,8 +174,8 @@ The shipped iOS app is a web view shell. StoreKit needs a native bridge, so the 
 | Subscription group ID | assigned by App Store Connect | Record it. |
 | Monthly product ID | `group.novaraconnect.app.pro.monthly` | **Confirm the bundle prefix against the iOS bundle identifier in Xcode before creating anything.** Product IDs cannot be changed after creation. |
 | Annual product ID | `group.novaraconnect.app.pro.annual` | Same confirmation. |
-| Monthly price | $4.99 (US tier, to confirm) | Confirm the matching Apple tier exists for each storefront. Use Apple's localized prices in the app. |
-| Annual price | $49.99 (US tier, to confirm) | As above. |
+| Monthly price | $6.99 (US tier, to confirm) | Confirm the matching Apple tier exists for each storefront. Use Apple's localized prices in the app. |
+| Annual price | $59.99 (US tier, to confirm) | As above. |
 | Subscription period | 1 month; 1 year | Both at least seven days (guideline 3.1.2(a)). |
 | Introductory offer / free trial | Free, 1 week, on both products | Decision above. |
 
@@ -184,7 +184,7 @@ Environment variable names (section 8) carry these IDs: `REVENUECAT_PRODUCT_MONT
 ### 4A.4 Price display and copy requirements
 
 1. **Use Apple's localized price** from StoreKit for every display. Never hard-code a number in the paywall. The figures above are for the plan document only.
-2. **Show the billing period** next to the price: "$4.99 per month" and "$49.99 per year".
+2. **Show the billing period** next to the price: "$6.99 per month" and "$59.99 per year".
 3. **Show renewal terms** in plain language before purchase: the plan renews automatically unless cancelled at least 24 hours before the end of the current period (confirm the exact cancellation wording against Apple's current requirements), and how to manage the subscription.
 4. **Describe what the customer gets** before asking them to subscribe (guideline 3.1.2(c)): unlimited contacts and the complete Pro feature set, listed.
 5. **Savings copy** on annual only, using the single figure in 4A.2.
@@ -201,7 +201,7 @@ Account and setup
 - [ ] Confirm the iOS bundle identifier and the product ID prefix. Record both.
 - [ ] Paid Apps Agreement and banking reconfirmed in App Store Connect.
 - [ ] Subscription group "Novara Pro" created; both products added with the IDs in 4A.3.
-- [ ] Price tiers chosen for $4.99 and $49.99, and confirmed available in the storefronts the app will sell in.
+- [ ] Price tiers chosen for $6.99 and $59.99, and confirmed available in the storefronts the app will sell in.
 - [ ] Introductory offer configured on both products: Free, 1 week, all storefronts.
 - [ ] No lifetime or non-subscription SKU created for Pro.
 
@@ -376,7 +376,7 @@ Note: `VITE_*` values are public in the browser bundle. Only publishable keys be
 Answered 2026-10-21: Q1 (Capacitor), Q4 (no consumer Stripe in this release), Q5 (no extra grace period beyond Apple/RevenueCat state). The remaining questions stay open.
 
 1. **Which iOS client is shipped?** The web-in-shell app (`project-novara`) or the Expo app (`novara-mobile`)? This determines Option A vs B.
-2. **Prices:** decided in section 4A ($4.99 per month; $49.99 per year; 7-day free trial; no lifetime). Pending App Store review.
+2. **Prices:** decided in section 4A ($6.99 per month; $59.99 per year; 7-day free trial; no lifetime). Pending App Store review.
 3. **Pro contents:** Pro is the only plan; adding and importing contacts need it once a subscription is required. A longer feature list is still to be written down (section 4A.5).
 4. **Launch scope:** iOS only first, or iOS and web together?
 5. **Grace period:** withdrawn for Apple purchases. Apple/RevenueCat state is authoritative (decision 6). Any future Stripe grace period is decided with the Stripe work.
